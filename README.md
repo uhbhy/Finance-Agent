@@ -1,98 +1,132 @@
-# FinAssist | Wealth Intelligent Agent
+# 🪙 FinAssist | Wealth Intelligent Agent
 
-FinAssist is a state-of-the-art AI-powered financial assessment tool designed to help users optimize their wealth. By leveraging advanced LLMs and a structured state machine, it transforms conversational input into actionable financial insights.
+[![Python](https://img.shields.io/badge/Python-3.9+-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![LangChain](https://img.shields.io/badge/LangChain-LCEL-green.svg?logo=chainlink&logoColor=white)](https://www.langchain.com/)
+[![Google Gemini 1.5](https://img.shields.io/badge/Google%20Gemini-1.5%20Flash-red.svg?logo=google&logoColor=white)](https://deepmind.google/technologies/gemini/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-App%20UI-FF4B4B.svg?logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![Pydantic](https://img.shields.io/badge/Pydantic-Validation-E92063.svg?logo=pydantic&logoColor=white)](https://docs.pydantic.dev/)
 
-## 🚀 Overview
+**FinAssist** is a highly conversational, state-driven Wealth Intelligent Agent. It moves away from generic, open-ended chatbots by introducing a robust state-machine flow that extracts, validates, normalizes, and analyzes user financial profiles to deliver personalized wealth optimization strategies.
 
-FinAssist acts as a virtual financial consultant. It engages in a natural conversation with the user to gather key financial data—such as income, savings, and investments—and provides a comprehensive summary along with personalized suggestions to improve their financial health.
+This repository demonstrates modern production-grade AI engineering practices, including structured output binding, granular memory merging, normalization pipelines, and high-fidelity UI design. It is built to show how AI can solve real-world domain-specific automation cleanly and reliably.
 
-## 🧠 Backend Architecture & Logic
+---
 
-The backend is built with **Python**, **LangChain**, and **Google Gemini 1.5 Flash**. It follows a modular, chain-based architecture to ensure reliability and structured data processing.
+## 🚀 Key Technical Highlights & Architecture
 
-### 1. Structured Data Extraction (`agent/extractor.py`)
-Unlike traditional chatbots that just "chat," FinAssist uses **Structured Output** binding. It utilizes a Pydantic schema (`FinancialProfile`) to force the LLM to return valid JSON. This allows the system to accurately parse values like "10L", "5k", or "1.2 lakh" into raw integers.
+Instead of relying on unstructured chat histories or unpredictable LLM responses, **FinAssist** uses a predictable, modular loop designed to guarantee data collection and accuracy:
 
-### 2. Intelligent Questioning (`agent/questioner.py`)
-The system maintains a session state of the user's profile. After every input:
-- It checks for missing fields (e.g., if age or savings are unknown).
-- If gaps exist, the `Questioner` component dynamically generates a natural language question focused specifically on the next missing data point.
-- It includes a safeguard (`MAX_QUESTIONS = 5`) to prevent infinite loops and ensure a smooth user experience.
+```mermaid
+graph TD
+    User([User Input]) --> Extractor[LLM Extractor: with_structured_output]
+    Extractor --> Merge[State Manager: Incremental Merging]
+    Merge --> Gaps{Check Missing Fields?}
+    
+    %% Yes - Path
+    Gaps -- "Yes (Count < 5)" --> Questioner[LLM Questioner: Target Single Field]
+    Questioner --> AgentQuestion[Ask Follow-up Question]
+    AgentQuestion --> User
+    
+    %% No - Path
+    Gaps -- "No (Complete or Count >= 5)" --> Normalizer[LangChain Custom Tool: normalize_financial_values]
+    Normalizer --> Summarizer[LLM Summarizer: FinancialSummary Schema]
+    Summarizer --> UI[Generate Final Assessment & Suggestions]
+```
 
-### 3. Normalization Engine (`agent/tools.py`)
-To ensure the analysis is accurate, the backend includes a normalization layer. It standardizes disparate inputs (e.g., converting yearly income to monthly, handling different currency formats) before passing them to the final analysis stage.
+### 1. Enforced Schema via Structured Output Binding
+* **The File**: [extractor.py](file:///D:/Finance-Agent/agent/extractor.py)
+* **The Tech**: `llm.with_structured_output(FinancialProfile)` with `Pydantic`.
+* **Why it matters**: We bind Google's Gemini model directly to a rigorous schema (`FinancialProfile` in [schemas.py](file:///D:/Finance-Agent/agent/schemas.py)). It reliably maps disparate units (e.g. converting "10 lakh", "5k", or "12L") into raw float numbers, keeping LLM output deterministic.
 
-### 4. Financial Summarization (`agent/summarizer.py`)
-Once the profile is sufficiently populated, the `Summarizer` chain analyzes the normalized metrics. It doesn't just repeat the numbers; it uses the LLM to:
-- Evaluate the savings-to-income ratio.
-- Assess investment consistency (SIP).
-- Provide 3-5 high-impact, actionable suggestions tailored to the user's age and financial status.
+### 2. Conversational State Machine & Gap Analysis
+* **The File**: [state.py](file:///D:/Finance-Agent/agent/state.py)
+* **The Tech**: Stateful Profile Merging & Difference Engine.
+* **Why it matters**: The user can provide data in any order or skip details entirely. The engine merges incoming profile tokens with existing state in real-time, isolates exactly what is missing, and queries the user for **only one item at a time** through a single-focus prompt chain ([questioner.py](file:///D:/Finance-Agent/agent/questioner.py)).
+* **Resilience Guardrails**: The state machine contains a hard ceiling of `MAX_QUESTIONS = 5` to completely prevent conversational loops or chatbot fatigue.
 
-### 5. State Management (`agent/state.py`)
-The application uses a robust merging logic to update the user's profile incrementally. This allows users to provide information out of order or update previous values naturally during the conversation.
+### 3. Normalization Tooling Layer
+* **The File**: [tools.py](file:///D:/Finance-Agent/agent/tools.py)
+* **The Tech**: Custom LangChain Tooling (`@tool`).
+* **Why it matters**: It standardizes the gathered inputs before synthesis. Yearly incomes are divided into standard monthly amounts, monthly SIP targets are extracted, and overall wealth metrics are parsed clean of regional formatting.
+
+### 4. Bespoke Synthesized Output
+* **The File**: [summarizer.py](file:///D:/Finance-Agent/agent/summarizer.py)
+* **The Tech**: Target Schema Binding (`FinancialSummary`).
+* **Why it matters**: The structured report provides a concise analytical summary alongside exactly 3 to 5 actionable financial steps (savings ratios, investment habits) based on the user's age and income profile.
 
 ---
 
 ## 🛠️ Project Structure
 
+The project separates UI logic from AI orchestration and schema definitions to ensure strict modularity and high testability.
+
 ```text
 finance-agent/
-├── agent/                  # Core AI Logic
-│   ├── extractor.py        # Parses text into structured JSON
-│   ├── questioner.py       # Generates follow-up questions
-│   ├── summarizer.py       # Generates final financial report
-│   ├── schemas.py          # Pydantic data models
-│   ├── state.py            # Profile merging & gap analysis
-│   ├── tools.py            # Normalization & data cleaning
-│   └── prompts.py          # LLM system prompts
-├── .streamlit/             # Streamlit configuration
-├── app.py                  # Main Streamlit UI & Orchestration
-├── run.py                  # CLI version of the agent
-└── .env                    # Environment variables (API Keys)
+├── agent/                  # Core Agent Architecture
+│   ├── schemas.py          # Pydantic data schemas (FinancialProfile, FinancialSummary)
+│   ├── state.py            # Real-time state merge & delta gap detection
+│   ├── extractor.py        # Structured extraction using Gemini binding
+│   ├── questioner.py       # Single-topic question generator
+│   ├── summarizer.py       # Synthesizer generating profiles and advice
+│   ├── tools.py            # LangChain Tool for INR values normalization
+│   ├── prompts.py          # Central system guidelines and prompt rules
+│   └── agent.py            # Multi-tool agent initialization
+├── .streamlit/             # Streamlit-specific themes and settings
+├── app.py                  # Main Web UI with premium custom CSS & session variables
+├── run.py                  # Full-featured Interactive CLI interface
+└── requirements.txt        # Package dependencies
 ```
 
 ---
 
-## ⚙️ Setup Guide
+## ⚙️ Setup & Local Execution
 
-### 1. Prerequisites
-- Python 3.9+
-- A Google Gemini API Key (obtain from [Google AI Studio](https://aistudio.google.com/))
-
-### 2. Installation
-Clone the repository and install the required dependencies:
-
+### 1. Clone & Install Dependencies
+First, clone the repository and install required modules:
 ```bash
-git clone <your-repo-url>
-cd finance-agent
-pip install streamlit langchain-google-genai python-dotenv pydantic
+git clone https://github.com/uhbhy/Finance-Agent.git
+cd Finance-Agent
+pip install -r requirements.txt
 ```
+*(Dependencies: `streamlit`, `langchain-google-genai`, `python-dotenv`, `pydantic`)*
 
-### 3. Environment Configuration
-Create a `.env` file in the root directory and add your API key:
-
+### 2. Environment Setup
+Create a `.env` file in the root folder:
 ```env
-GOOGLE_API_KEY=your_api_key_here
-GEMINI_MODEL=gemini-3-flash-preview
+GOOGLE_API_KEY=your-gemini-api-key-here
+GEMINI_MODEL=gemini-1.5-flash
 ```
 
-### 4. Running the Application
+### 3. Run the Applications
 
-**To launch the Web UI (Recommended):**
+#### Option A: Premium Streamlit Web Interface (Recommended)
+Launch the responsive Web App styled with modern dark glassmorphism and real-time profile sidebar metrics tracking:
 ```bash
 streamlit run app.py
 ```
 
-**To launch the CLI version:**
+#### Option B: Terminal CLI Interface
+Run a direct, lightweight shell session of the agent:
 ```bash
 python run.py
 ```
 
 ---
 
-## 🎨 UI Aesthetics
-The web interface features a premium, modern design with:
-- **Glassmorphism** panels and subtle radial gradients.
-- **Real-time profile tracking** in the sidebar.
-- **Streaming text responses** for a natural conversational feel.
-- **Responsive layout** optimized for both desktop and mobile.
+## 🎨 Design System & UI Aesthetics
+
+The Web UI ([app.py](file:///D:/Finance-Agent/app.py)) is custom-engineered using custom CSS injection to deliver a modern, enterprise-grade feel:
+* **Glassmorphic Sidebar & Panels**: Modern `backdrop-filter: blur(14px)` overlay panels with soft radial gradients.
+* **Interactive Profile Tracker**: The sidebar features an animated progress tracker that changes dynamically from pending to completed colors as you interact with the agent.
+* **Word-by-Word Streaming**: Uses Streamlit-native generator outputs to mimic an active streaming API connection for responses.
+* **Responsive Layouts**: Scaled using responsive breakpoints and viewport clamps to render beautifully on mobile or desktop interfaces.
+
+---
+
+## 🧑‍💻 Why This Project Highlights Core Engineering Skills
+
+For recruiters evaluating Junior AI or Fresher roles, this project validates critical real-world development patterns:
+1. **Production LLM Reliability**: Relies on **Structured Schema Output** rather than hoping the LLM matches string templates.
+2. **Defensive AI Engineering**: Features concrete safeguards against AI drift (hard max limits, fallbacks to manual numeric parser if parsing errors occur).
+3. **Clean Architecture / DRY Principle**: Reusable schemas and helper modules cleanly imported by both a rich UI (`app.py`) and a headless script (`run.py`).
+4. **State Machine Concept**: Employs real-world logic patterns to map incremental data changes, a core requirement of advanced agentic structures.
