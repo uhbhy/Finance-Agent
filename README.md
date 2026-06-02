@@ -122,11 +122,3 @@ The Web UI ([app.py](file:///D:/Finance-Agent/app.py)) is custom-engineered usin
 * **Responsive Layouts**: Scaled using responsive breakpoints and viewport clamps to render beautifully on mobile or desktop interfaces.
 
 ---
-
-## 🧑‍💻 Why This Project Highlights Core Engineering Skills
-
-For recruiters evaluating Junior AI or Fresher roles, this project validates critical real-world development patterns:
-1. **Production LLM Reliability**: Relies on **Structured Schema Output** rather than hoping the LLM matches string templates.
-2. **Defensive AI Engineering**: Features concrete safeguards against AI drift (hard max limits, fallbacks to manual numeric parser if parsing errors occur).
-3. **Clean Architecture / DRY Principle**: Reusable schemas and helper modules cleanly imported by both a rich UI (`app.py`) and a headless script (`run.py`).
-4. **State Machine Concept**: Employs real-world logic patterns to map incremental data changes, a core requirement of advanced agentic structures.
